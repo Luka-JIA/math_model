@@ -1,0 +1,92 @@
+##====================================================================
+海洋勘测船利用声呐向海底发射声呐脉冲从而绘制海洋深度图。（基于MATLAB）
+船上的声呐装置与发射的声呐脉冲夹角在2到 30°之间。当声呐脉冲发射到海底时，按镜面反射回到海面。
+已知海洋测绘船通常以２米/秒的速度前进，海军舰艇以20米/秒的速度前进．船上的声呐装置与发射的声呐脉冲夹角在2到 30°之间．声呐脉冲在水中的传播速度为1500米/秒。
+本题要求：建立数学模型，结合声速c、船速v以及波束角，还原并绘制海底地形图
+##====================================================================
+
+c = 1500;           % 声速
+v = 2;              % 船速
+num_emit = 100;     % 发射次数（沿Y轴）
+num_beam = 50;      % 每次发射的波束数量
+cta_deg = linspace(2, 30, num_beam); % 波束角度 2~30 度
+cta_rad = deg2rad(cta_deg);          % 转换为弧度
+t = 1.5 * rand(1, num_emit) + 1;     % 模拟随机回波时间 1~2.5 秒
+y_ship=0; 
+
+[X_flat, Y_flat, Z_flat] = cal_spot_smo(c, v, cta_rad, t);
+draw_land(X_flat, Y_flat, Z_flat, '平坦海底声呐扫描');
+
+[X_curve, Y_curve, Z_curve] = cal_spot_curve(c, v, cta_rad, t);
+draw_land(X_curve, Y_curve, Z_curve, '连续起伏海底声呐扫描');
+
+%对平坦海底的声呐分析模型
+function [X,Y,Z]=cal_spot_smo(c,v,cta_rad,t)
+num_beam=length(cta_rad);
+num_emit=length(t);
+y_ship=0;
+
+X=zeros(num_emit,num_beam);
+Y=zeros(num_emit,num_beam);
+Z=zeros(num_emit,num_beam);
+
+for i=1:num_emit
+    r=c*t(i)*(1/2);
+    del_y=v*t(i);
+    z_t=sqrt(r^2-(0.5*del_y)^2);
+    y_t=y_ship+0.5*del_y;
+    for j=1:num_beam
+        X(i,j)=z_t*tan(cta_rad(j));
+        Y(i,j)=y_t;
+        Z(i,j)=z_t;
+    end
+    y_ship=y_ship+del_y;
+end
+end
+
+%对连续曲线的海底的声呐分析模型
+function [X,Y,Z]=cal_spot_curve(c,v,cta_rad,t)
+num_beam=length(cta_rad);
+num_emit=length(t);
+y_ship=0;
+
+X=zeros(num_emit,num_beam);
+Y=zeros(num_emit,num_beam);
+Z=zeros(num_emit,num_beam);
+
+for i=1:num_emit
+    r=c*t(i)*(1/2);
+    del_y=v*t(i);
+    z_smo=sqrt(r^2-(0.5*del_y)^2);
+    y_t=y_ship+0.5*del_y;
+    for j=1:num_beam
+        x_t=z_smo*tan(cta_rad(j));
+        z_t = z_smo + 50 * sin(x_t/50) + 30 * cos(y_t/100);
+        X(i,j)=x_t;
+        Y(i,j)=y_t;
+        Z(i,j)=z_t;
+    end
+    y_ship=y_ship+del_y;
+end
+end
+
+function draw_land(X, Y, Z, title_str)
+    figure('Name', title_str, 'Color', 'w', 'Position', [100, 100, 800, 500]);
+    surf(X, Y, Z, 'EdgeColor', 'none');
+    set(gca, 'ZDir', 'reverse'); % Z轴反转，让深度向下
+    colormap(jet);
+    colorbar;
+    xlabel('横向距离 X (m)');
+    ylabel('纵向航行距离 Y (m)');
+    zlabel('深度 Z (m)');
+    title([title_str, ' - 三维视图']);
+    view(3); 
+    
+    figure('Name', [title_str, '二维剖面'], 'Color', 'w', 'Position', [150, 150, 800, 400]);
+    plot(X(20,:), Z(20,:), 'b-o', 'LineWidth', 1.5, 'MarkerSize', 4);
+    set(gca, 'YDir', 'reverse'); % 深度向下
+    grid on;
+    xlabel('横向距离 X (m)');
+    ylabel('真实深度 Z (m)');
+    title([title_str, ' (第 20 次发射的二维横剖面)']);
+end
